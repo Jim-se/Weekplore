@@ -107,7 +107,7 @@ const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
             {activePage !== 'admin' && (
               <button
                 onClick={() => handleNavigate(activePage === 'events' ? 'about' : 'events')}
-                className="min-h-11 items-center justify-center rounded-full bg-brand-text px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-bg transition-colors hover:bg-brand-gold"
+                className="min-h-11 items-center justify-center rounded-full bg-brand-text px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-brand-bg transition-colors hover:bg-[#d71920]"
               >
                 {activePage === 'events' ? t('nav.about') : t('nav.book')}
               </button>
@@ -181,7 +181,7 @@ const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
               {activePage !== 'admin' && (
                 <button
                   onClick={() => handleNavigate(activePage === 'events' ? 'about' : 'events')}
-                  className="mt-auto flex min-h-12 items-center justify-center rounded-full bg-brand-text px-5 py-3 text-[10px] font-bold uppercase tracking-[0.28em] text-brand-bg transition-colors hover:bg-brand-gold"
+                  className="mt-auto flex min-h-12 items-center justify-center rounded-full bg-brand-text px-5 py-3 text-[10px] font-bold uppercase tracking-[0.28em] text-brand-bg transition-colors hover:bg-[#d71920]"
                 >
                   {activePage === 'events' ? t('nav.about', { stripAccents: true }) : t('nav.book', { stripAccents: true })}
                 </button>

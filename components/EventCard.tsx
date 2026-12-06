@@ -124,7 +124,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, onBook, onInfo }) => {
             onClick={() => onBook(event)}
             className={`col-span-1 min-h-11 rounded-full py-3 text-[10px] font-bold uppercase tracking-[0.2em] shadow-lg transition-all active:scale-95 sm:col-span-2 sm:py-4 ${isSoldOut
               ? 'bg-brand-terracotta text-white hover:bg-brand-text'
-              : 'bg-brand-text text-brand-bg hover:bg-brand-gold hover:shadow-brand-gold/20'
+              : 'bg-brand-text text-brand-bg hover:bg-[#d71920] hover:shadow-red-900/20'
               }`}
           >
             {isSoldOut ? t('common.notifyMe') : t('common.bookNow', { stripAccents: true })}

@@ -156,7 +156,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                   onClick={() => onNavigate('events')}
                   className="group relative w-full overflow-hidden rounded-full bg-brand-text px-8 py-4 text-brand-bg transition-all duration-500 hover:shadow-2xl sm:w-auto sm:px-12 sm:py-5"
                 >
-                  <div className="absolute inset-0 bg-brand-gold translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
+                  <div className="absolute inset-0 bg-[#d71920] translate-y-full group-hover:translate-y-0 transition-transform duration-500"></div>
                   <span className="relative z-10 uppercase text-xs font-bold tracking-[0.3em]">{t('home.viewEvents')}</span>
                 </button>
                 <button
@@ -240,7 +240,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                 value={newsletterEmail} onChange={(e) => { setNewsletterEmail(e.target.value); setNewsletterNotice(''); }}
                 placeholder="you@example.com" aria-describedby="newsletter-note newsletter-status"
                 className="min-w-0 flex-1 rounded-full border border-brand-text/20 bg-white px-5 py-4 text-base text-brand-text outline-none placeholder:text-brand-text/45 focus:ring-2 focus:ring-brand-gold/40 sm:border-0 sm:bg-transparent sm:py-3 sm:focus:ring-0" />
-              <button type="submit" disabled={newsletterSubmitting} className="disabled:opacity-60 shrink-0 rounded-full bg-brand-text px-7 py-3.5 text-sm font-bold text-brand-bg transition-colors hover:bg-brand-gold hover:text-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text">{t(newsletterSubmitting ? 'home.newsletter.submitting' : 'home.newsletter.button')}</button>
+              <button type="submit" disabled={newsletterSubmitting} className="disabled:opacity-60 shrink-0 rounded-full bg-brand-text px-7 py-3.5 text-sm font-bold text-brand-bg transition-colors hover:bg-[#d71920] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-text">{t(newsletterSubmitting ? 'home.newsletter.submitting' : 'home.newsletter.button')}</button>
             </div>
             <p id="newsletter-note" className="mx-auto mt-3 max-w-md text-[10px] leading-relaxed text-brand-text/60">{t('home.newsletter.note')}</p>
             <p id="newsletter-status" role="status" className="text-sm font-medium text-brand-text">{newsletterNotice ? t(`home.newsletter.${newsletterNotice}`) : ''}</p>
