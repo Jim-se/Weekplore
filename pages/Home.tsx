@@ -251,7 +251,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
         <section className="relative overflow-hidden bg-brand-text py-20 sm:py-32">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 relative z-10">
             <div className="mb-12 text-center sm:mb-20">
-              <span className="text-brand-gold font-bold text-[10px] uppercase tracking-[0.4em] mb-4 block">
+              <span className="text-brand-bg font-bold text-[10px] uppercase tracking-[0.4em] mb-4 block">
                 {t('home.reviews.subtitle', { stripAccents: true })}
               </span>
               <h2 className="text-4xl md:text-6xl font-bold serif-font text-brand-bg">
