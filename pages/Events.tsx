@@ -68,8 +68,14 @@ const Events: React.FC = () => {
         <header className="mb-12 text-center md:mb-20">
           <h1 className="text-5xl md:text-8xl font-bold serif-font mb-6 italic tracking-tight flex items-center justify-center gap-4">
             {t('events.title')}
-            <svg className="w-8 h-8 md:w-16 md:h-16 text-brand-gold shrink-0" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2L13.5 10.5L22 12L13.5 13.5L12 22L10.5 13.5L2 12L10.5 10.5L12 2Z" />
+            <svg aria-hidden="true" className="h-8 w-8 shrink-0 md:h-16 md:w-16" viewBox="0 0 48 48" fill="none">
+              <path d="m24 3 1.8 4.1 4.4.4-3.3 2.9 1 4.3-3.9-2.2-3.9 2.2 1-4.3-3.3-2.9 4.4-.4L24 3Z" fill="#d5a83b" />
+              <path d="m24 10-9 12h5L10 33h9L7 43h34L29 33h9L28 22h5L24 10Z" fill="#34734a" />
+              <path d="M22 37h4v8h-4z" fill="#76533b" />
+              <circle cx="21" cy="24" r="2" fill="#d9363f" />
+              <circle cx="29" cy="29" r="2" fill="#e2b84b" />
+              <circle cx="19" cy="35" r="2" fill="#d9363f" />
+              <circle cx="30" cy="38" r="2" fill="#d9363f" />
             </svg>
           </h1>
 

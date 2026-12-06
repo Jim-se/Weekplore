@@ -135,8 +135,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
           scrollbar-width: none !important; /* Firefox */
           -webkit-overflow-scrolling: touch;
         }
-      `}</style>
-      {/* Hero Section */}
+      `}</style>      {/* Hero Section */}
       <section className="home-hero relative flex min-h-[100svh] items-center overflow-hidden px-4 pb-16 pt-10 sm:px-6 sm:pb-24 sm:pt-12 lg:pt-16">
         <div className="mx-auto grid w-full max-w-[1380px] gap-10 lg:grid-cols-12 lg:items-center lg:gap-14">
           <div className="home-hero-copy z-10 lg:col-span-7">
@@ -146,8 +145,8 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
               transition={{ duration: 0.8 }}
             >
               <h1 className="home-hero-title mb-6 text-4xl font-bold leading-[0.92] tracking-[-0.04em] text-brand-text serif-font sm:mb-8 sm:text-6xl md:text-[78px] lg:text-[88px] xl:text-[96px]">
-                {t('home.heroTitle1')} <br />
-                <span className="italic text-[#c6a046]">{t('home.heroTitle2')}</span>
+                <span className="block whitespace-nowrap text-[clamp(1.7rem,6vw,4.5rem)]">{t('home.heroTitle1')}</span>
+                <span className="block italic text-[#d71920]">{t('home.heroTitle2')}</span>
               </h1>
               <p className="mb-8 max-w-xl text-base font-light leading-relaxed opacity-80 sm:mb-10 sm:text-lg md:max-w-lg md:text-xl whitespace-pre-line">
                 {t('home.heroDesc')}
@@ -708,3 +707,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
 };
 
 export default Home;
+
+
+
+

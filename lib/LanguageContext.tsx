@@ -19,9 +19,9 @@ const translations: Record<Language, Record<string, string>> = {
 
         // Home - Hero
         'home.authentic': 'Αυθεντικές Εμπειρίες',
-        'home.heroTitle1': 'Η εβδομάδα σου,',
-        'home.heroTitle2': 'η απόφαση σου.',
-        'home.heroDesc': 'Ψάχνεις πως να διασκεδάσεις αυτή την εβδομάδα;\nΣτη Weekplore κάθε εβδομάδα διοργανώνουμε events και δραστηριότητες που κάνουν τις μέρες σου πιο ζωντανές , χαρούμενες , δημιουργικές - όπως τους αξίζει !',
+        'home.heroTitle1': '\u039a\u03ac\u03b8\u03b5 \u03a3\u03b1\u03b2\u03b2\u03b1\u03c4\u03bf\u03ba\u03cd\u03c1\u03b9\u03b1\u03ba\u03bf,',
+        'home.heroTitle2': '\u03ba\u03ac\u03c4\u03b9 \u03b4\u03b9\u03b1\u03c6\u03bf\u03c1\u03b5\u03c4\u03b9\u03ba\u03cc.',
+        'home.heroDesc': "Ψάχνεις πώς να διασκεδάσεις αυτή την εβδομάδα;\nΕδώ θα βρεις από δημιουργικά workshops μέχρι pilates, boxing, puppy yoga, εξορμήσεις στη φύση και θεματικές εκδηλώσεις.\nΕσύ, ακόμη να γίνεις μέρος της παρέας μας;",
         'home.viewEvents': 'Δες τις Εκδηλώσεις',
         'home.ourStory': 'Η Ιστορία μας',
 
@@ -205,9 +205,9 @@ const translations: Record<Language, Record<string, string>> = {
 
         // Home - Hero
         'home.authentic': 'Authentic Experiences',
-        'home.heroTitle1': 'Your week,',
-        'home.heroTitle2': 'your decision.',
-        'home.heroDesc': 'Unique recreational experiences designed for those seeking calm, connection, and small escapes from everyday life.',
+        'home.heroTitle1': 'Every weekend,',
+        'home.heroTitle2': 'something different.',
+        'home.heroDesc': "Looking for ways to have fun this week?\nFrom creative workshops to Pilates, boxing, puppy yoga, nature escapes, and themed events, you’ll find it here.\nSo, are you ready to join our community?",
         'home.viewEvents': 'View Events',
         'home.ourStory': 'Our Story',
 

@@ -3,6 +3,7 @@ import React from 'react';
 import { WeekploreEvent } from '../types';
 import { useLanguage } from '../lib/LanguageContext';
 import { isEventSoldOut } from '../lib/eventAvailability';
+import { MapPin } from 'lucide-react';
 
 interface EventCardProps {
   event: WeekploreEvent;
@@ -60,6 +61,17 @@ const EventCard: React.FC<EventCardProps> = ({ event, onBook, onInfo }) => {
               })()}
             </span>
           </div>
+          {(event.location_name || event.location_address) && (
+            <div className="flex items-start gap-2">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-gold" />
+              <span className="font-medium">
+                {event.location_name || event.location_address}
+                {event.location_name && event.location_address && event.location_address !== event.location_name && (
+                  <span className="block text-xs font-normal text-brand-text/45">{event.location_address}</span>
+                )}
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-2 text-brand-terracotta font-medium">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />

@@ -7,6 +7,7 @@ import About from './pages/About';
 import PrivateEvents from './pages/PrivateEventsView';
 import EventDetail from './pages/EventDetail';
 import Admin from './pages/Admin';
+import Snowfall from './components/Snowfall';
 import { LanguageProvider, useLanguage } from './lib/LanguageContext';
 
 const AppContent: React.FC = () => {
@@ -51,6 +52,7 @@ const AppContent: React.FC = () => {
   return (
     <div className="min-h-screen selection:bg-gray-200 selection:text-brand-text">
       <SiteNavbar activePage={currentPage} onNavigate={navigate} />
+      {currentPage !== 'admin' && <Snowfall />}
 
       <main className="transition-opacity duration-500 animate-in fade-in">
         {renderPage()}

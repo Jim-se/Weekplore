@@ -6,6 +6,19 @@ interface SiteNavbarProps {
   onNavigate: (page: string) => void;
 }
 
+const BrandMark: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <span className={`logo-font relative inline-block font-medium text-brand-text ${className}`}>
+    <svg aria-hidden="true" viewBox="0 0 36 42" className="absolute -top-3 -right-1 z-10 h-7 w-[18px] rotate-12 overflow-visible" style={{ filter: "drop-shadow(0 1px 2px rgba(75, 48, 40, 0.3))" }}>
+      <path d="M4 27C9 21 17 10 25 4c4-3 8 0 7 4l-2 15c-7-3-14-1-21 7z" fill="#d71920" />
+      <path d="M4 25c7-5 16-8 25-4 4 1 6 4 4 8-2 3-4 4-7 2-7-4-14-1-19 3-3 2-6 1-6-3 0-2 1-4 3-6z" fill="#fff7ed" />
+      <path d="M5 26c7-5 15-6 22-4" fill="none" stroke="#eadfd4" strokeWidth="1.2" opacity=".8" />
+      <circle cx="32" cy="7" r="3.8" fill="#fff7ed" />
+      <circle cx="33" cy="6" r="1" fill="#fff" opacity=".9" />
+    </svg>
+    Weekplore
+  </span>
+);
+
 const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const { language, setLanguage, t } = useLanguage();
@@ -61,9 +74,7 @@ const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
             onClick={() => handleNavigate('home')}
             className="group flex items-center gap-1"
           >
-            <span className="logo-font text-2xl font-medium text-brand-text transition-colors duration-500 group-hover:text-brand-gold md:text-3xl">
-              Weekplore
-            </span>
+            <BrandMark className="text-2xl transition-colors duration-500 group-hover:text-brand-gold md:text-3xl" />
           </button>
 
           <div className="hidden gap-10 md:flex">
@@ -128,7 +139,7 @@ const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
 
           <aside className="relative flex h-full w-[min(88vw,22rem)] flex-col border-l border-brand-border bg-brand-bg shadow-2xl">
             <div className="flex items-center justify-between border-b border-brand-border/60 px-5 py-4">
-              <span className="logo-font text-2xl font-medium text-brand-text">Weekplore</span>
+              <BrandMark className="text-2xl" />
               <button
                 type="button"
                 onClick={() => setIsDrawerOpen(false)}
@@ -184,3 +195,6 @@ const SiteNavbar: React.FC<SiteNavbarProps> = ({ activePage, onNavigate }) => {
 };
 
 export default SiteNavbar;
+
+
+
