@@ -11,8 +11,6 @@ interface HomeProps {
 }
 
 const HERO_IMAGES = [
-  "/images/hero-photo-1.jpg",
-  "/images/hero-photo-2.jpg",
   "/images/hero-photo-3.jpg",
   "/images/hero-photo-4.jpg",
   "/images/hero-photo-5.jpg",
@@ -274,7 +272,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                     {[...Array(5)].map((_, starIdx) => (
                       <Star
                         key={starIdx}
-                        className={`w-3.5 h-3.5 ${starIdx < review.start ? 'text-brand-gold fill-brand-gold' : 'text-white/20'}`}
+                        className={`w-3.5 h-3.5 ${starIdx < review.start ? 'text-[#d5a83b] fill-[#d5a83b]' : 'text-white/20'}`}
                       />
                     ))}
                   </div>
@@ -282,10 +280,10 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                     "{t(review.review)}"
                   </p>
                   <div className="mt-auto flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-gold/30 bg-brand-gold/10 text-[10px] font-bold text-brand-gold uppercase">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-bg/30 bg-brand-bg/10 text-[10px] font-bold text-brand-bg uppercase">
                       {(review.name ? review.name[0] : review.email[0]).toUpperCase()}
                     </div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-brand-gold/60">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-brand-bg/80">
                       {t(review.name || review.email.split('@')[0], { stripAccents: true })}
                     </span>
                   </div>
@@ -549,7 +547,7 @@ const Home: React.FC<HomeProps> = ({ onNavigate }) => {
                           className="transition-transform hover:scale-110"
                         >
                           <Star
-                            className={`w-6 h-6 ${star <= reviewForm.start ? 'text-brand-gold fill-brand-gold' : 'text-brand-border'}`}
+                    className={`w-6 h-6 ${star <= reviewForm.start ? 'text-[#d5a83b] fill-[#d5a83b]' : 'text-brand-border'}`}
                           />
                         </button>
                       ))}

@@ -1440,7 +1440,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         </button>
                         <button
                           onClick={() => handleUpdateEvent(event.id, { is_hidden: !event.is_hidden })}
-                          className={`p-3 rounded-xl transition-all ${event.is_hidden ? 'bg-amber-50 text-amber-600' : 'bg-brand-bg text-brand-text/60'}`}
+                          className={`p-3 rounded-xl transition-all ${event.is_hidden ? 'bg-red-50 text-red-600' : 'bg-brand-bg text-brand-text/60'}`}
                           title={event.is_hidden ? "Show Event" : "Hide Event"}
                         >
                           {event.is_hidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1459,7 +1459,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                             setDeletingEvent(event);
                             setSendArchiveEmails(shouldDefaultToSendArchiveEmails(event.event_date));
                           }}
-                          className="flex items-center gap-2 px-4 py-3 bg-amber-50 text-amber-700 rounded-xl hover:bg-amber-500 hover:text-white transition-all font-bold text-[10px] uppercase tracking-widest"
+                          className="flex items-center gap-2 px-4 py-3 bg-red-50 text-red-700 rounded-xl hover:bg-red-500 hover:text-white transition-all font-bold text-[10px] uppercase tracking-widest"
                           title="Archive Event"
                         >
                           <Archive className="w-4 h-4" />
@@ -2002,7 +2002,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
 
                     <div>
                       <div className="mb-3 flex items-center justify-between gap-3">
-                        <span className={`inline-flex rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-widest ${privateEvent.is_visible !== false ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                        <span className={`inline-flex rounded-full px-3 py-1 text-[9px] font-bold uppercase tracking-widest ${privateEvent.is_visible !== false ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
                           {privateEvent.is_visible !== false ? 'Visible' : 'Hidden'}
                         </span>
                         <button
@@ -2161,7 +2161,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                           <td className="px-8 py-6">
                             <span className={`text-[9px] uppercase font-bold px-3 py-1 rounded-full ${review.status === 'visible' ? 'bg-emerald-50 text-emerald-600' :
                               review.status === 'invisible' ? 'bg-red-50 text-red-600' :
-                                'bg-amber-50 text-amber-600'
+                                'bg-red-50 text-red-600'
                               }`}>
                               {review.status}
                             </span>
@@ -2706,7 +2706,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                               onClick={() => {
                                 setDeletingShift(shift);
                               }}
-                              className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-700 rounded-lg hover:bg-amber-500 hover:text-white transition-all text-[9px] uppercase font-bold tracking-widest"
+                              className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 rounded-lg hover:bg-red-500 hover:text-white transition-all text-[9px] uppercase font-bold tracking-widest"
                               title="Archive Shift"
                             >
                               <Archive className="w-3.5 h-3.5" />
@@ -3129,7 +3129,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                         <button
                           onClick={handleMarkAsPending}
                           disabled={selectedBookings.length === 0}
-                          className="px-6 py-3 bg-amber-600 text-white text-[10px] uppercase font-bold tracking-widest rounded-xl hover:bg-amber-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                          className="px-6 py-3 bg-red-600 text-white text-[10px] uppercase font-bold tracking-widest rounded-xl hover:bg-red-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                           <Clock className="w-4 h-4" />
                           Mark as Pending
@@ -3249,7 +3249,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                                     <td className="p-4 text-center">
                                       <span className={`text-[9px] uppercase font-bold px-3 py-1 rounded-full ${booking.payment_status === 'paid'
                                         ? 'bg-emerald-100 text-emerald-700'
-                                        : 'bg-amber-100 text-amber-700'
+                                        : 'bg-red-100 text-red-700'
                                         }`}>
                                         {booking.payment_status || 'Pending'}
                                       </span>
@@ -3372,7 +3372,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
                                         </span>
                                         <span className={`text-[9px] uppercase font-bold px-3 py-1 rounded-full ${booking.payment_status === 'paid'
                                           ? 'bg-emerald-100 text-emerald-700'
-                                          : 'bg-amber-100 text-amber-700'
+                                          : 'bg-red-100 text-red-700'
                                           }`}>
                                           {booking.payment_status || 'Pending'}
                                         </span>
@@ -3426,7 +3426,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               exit={{ opacity: 0, scale: 0.95 }}
               className="bg-white w-full max-w-md rounded-[32px] shadow-2xl p-10 text-center"
             >
-              <div className="w-20 h-20 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6">
+              <div className="w-20 h-20 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
                 <Archive className="w-10 h-10" />
               </div>
               <h2 className="text-2xl font-bold serif-font mb-4">Archive Event?</h2>
@@ -3454,7 +3454,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               <div className="flex flex-col gap-3">
                 <button
                   onClick={() => handleDeleteEvent(deletingEvent.id, sendArchiveEmails)}
-                  className="w-full py-4 bg-amber-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-amber-600 transition-all shadow-lg"
+                  className="w-full py-4 bg-red-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-red-600 transition-all shadow-lg"
                 >
                   Yes, Archive Event
                 </button>
@@ -3488,7 +3488,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               exit={{ opacity: 0, scale: 0.95 }}
               className="bg-white w-full max-w-md rounded-[32px] shadow-2xl p-10 text-center"
             >
-              <div className="w-20 h-20 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6">
+              <div className="w-20 h-20 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
                 <Archive className="w-10 h-10" />
               </div>
               <h2 className="text-2xl font-bold serif-font mb-4">Archive Shift?</h2>
@@ -3499,7 +3499,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               <div className="flex flex-col gap-3">
                 <button
                   onClick={() => handleDeleteShift(deletingShift.id)}
-                  className="w-full py-4 bg-amber-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-amber-600 transition-all shadow-lg"
+                  className="w-full py-4 bg-red-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-red-600 transition-all shadow-lg"
                 >
                   Yes, Archive Shift
                 </button>

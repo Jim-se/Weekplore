@@ -24,11 +24,8 @@ const Snowfall: React.FC = () => (
         animation: desktop-snowfall linear infinite;
         text-shadow: 0 1px 5px rgba(255,255,255,.8);
       }
-      @media (max-width: 1023px), (prefers-reduced-motion: reduce) {
-        .desktop-snowfall-layer { display: none !important; }
-      }
     `}</style>
-    <div className="desktop-snowfall-layer pointer-events-none fixed inset-0 z-30 hidden lg:block" aria-hidden="true">
+    <div className="desktop-snowfall-layer pointer-events-none fixed inset-0 z-30" aria-hidden="true">
       {SNOWFLAKES.map((flake, i) => (
         <span key={i} className="desktop-snowflake" style={{ left: flake.left, animationDelay: flake.delay, animationDuration: flake.duration, fontSize: flake.size, opacity: flake.opacity }}>❄</span>
       ))}
