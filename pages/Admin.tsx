@@ -40,7 +40,7 @@ import ProductCategoryManager, { ProductDraft } from '../components/ProductCateg
 import RichTextContent from '../components/RichTextContent';
 import RichTextEditor from '../components/RichTextEditor';
 import ImageCompressionTester from '../components/ImageCompressionTester';
-import { formatBytes } from '../services/imageCompression';
+import { formatBytes, MAX_INPUT_BYTES, TARGET_OUTPUT_BYTES } from '../services/imageCompression';
 
 // Helper functions for safe date handling
 const safeToISOString = (dateStr: string | null | undefined) => {
@@ -366,8 +366,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       return;
     }
 
-    setUser(session.user);
-    fetchEvents();
+    setUser((currentUser: any) => currentUser?.id === session.user.id ? currentUser : session.user);
     setLoading(false);
   };
 
@@ -378,6 +377,17 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       return data;
     } catch (error) {
       console.error('Error fetching admin events:', error);
+      return [];
+    }
+  };
+
+  const fetchArchiveEvents = async () => {
+    try {
+      const data = await eventService.getAdminEvents('all');
+      setEvents(data);
+      return data;
+    } catch (error) {
+      console.error('Error fetching archived events:', error);
       return [];
     }
   };
@@ -422,6 +432,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
   useEffect(() => {
     if (user) {
       if (activeTab === 'dashboard') fetchEvents();
+      if (activeTab === 'archive') fetchArchiveEvents();
       if (activeTab === 'private_events') fetchPrivateEvents();
       if (activeTab === 'reviews') fetchReviews();
       if (activeTab === 'people') fetchPeople();
@@ -690,8 +701,8 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
       setMessage({
         type: 'success',
         text: sendCancellationEmails
-          ? 'Event archived and cancellation emails were sent.'
-          : 'Event archived without sending cancellation emails.'
+          ? 'Event archived, images permanently deleted, and cancellation emails were sent.'
+          : 'Event archived and images permanently deleted without sending cancellation emails.'
       });
       setDeletingEvent(null);
       setSendArchiveEmails(true);
@@ -1280,7 +1291,7 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
             <ImageIcon className="mt-0.5 h-5 w-5 shrink-0 text-brand-gold" />
             <p>
               <span className="font-bold text-brand-text">Image optimization is active.</span>{' '}
-              Images over 2 MB are compressed before upload. Smaller images are uploaded unchanged.
+              Images over {formatBytes(MAX_INPUT_BYTES)} are compressed toward {formatBytes(TARGET_OUTPUT_BYTES)} before upload. Smaller images are uploaded unchanged.
             </p>
           </div>
           {activeTab === 'archive' && (
@@ -3432,7 +3443,8 @@ const Admin: React.FC<AdminProps> = ({ onNavigate }) => {
               <h2 className="text-2xl font-bold serif-font mb-4">Archive Event?</h2>
               <p className="text-brand-text/60 text-sm mb-8">
                 Archive <span className="font-bold text-brand-text">"{deletingEvent.title}"</span> and move it to the Archive tab?
-                This keeps the existing data but removes the event and its shifts from active listings.
+                This keeps its text, shifts, bookings, and products, but permanently deletes all event and product images from Storage.
+                <span className="mt-2 block font-bold text-red-600">The deleted images cannot be restored.</span>
               </p>
               <label className="mb-8 flex items-start gap-3 rounded-2xl border border-brand-border bg-brand-bg/20 px-5 py-4 text-left">
                 <input

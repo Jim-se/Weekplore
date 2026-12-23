@@ -11,6 +11,7 @@ import { normalizeNewsletterEmail, subscribeNewsletter, newsletterProvider, rese
 import { createNewsletterWebhook } from './newsletterWebhook.js';
 import { createEventNotifications } from './eventNotifications.js';
 import { validateEventAlertTemplate } from './eventAlertTemplate.js';
+import { uniqueStorageObjectPaths } from './storageObjects.js';
 
 dotenv.config();
 
@@ -73,6 +74,7 @@ const BOOKING_RATE_LIMIT_CLEANUP_EVERY = 100;
 const DUPLICATE_BOOKING_ERROR_MESSAGE = 'This email already has a booking for this time slot. If you need to make a change, please contact us.';
 const GENERIC_BOOKING_ERROR_MESSAGE = 'Failed to create booking. Please try again later.';
 const DUPLICATE_BOOKING_CONSTRAINT = 'bookings_unique_shift_email_idx';
+const PUBLIC_EVENT_STATUS = 'active';
 const ARCHIVED_STATUSES = new Set(['archived', 'canceled', 'cancelled']);
 const CANCELED_BOOKING_STATUSES = new Set(['canceled', 'cancelled']);
 const EMAIL_TEMPLATE_FIELDS = ['subject_eng', 'body_eng', 'subject_el', 'body_el'];
@@ -834,6 +836,113 @@ const archiveShiftAndNotify = async (
     return updatedShift;
 };
 
+const uniqueImageUrls = (values: unknown[]) => Array.from(new Set(
+    values.filter((value): value is string => isNonEmptyString(value))
+));
+
+const removeStoredImageUrls = async (bucket: string, imageUrls: string[]) => {
+    const objectPaths = uniqueStorageObjectPaths(imageUrls, bucket, supabaseUrl);
+
+    for (let offset = 0; offset < objectPaths.length; offset += 100) {
+        const { error } = await supabase.storage
+            .from(bucket)
+            .remove(objectPaths.slice(offset, offset + 100));
+
+        if (error) {
+            throw new Error(`Could not delete archived ${bucket} files: ${error.message}`);
+        }
+    }
+
+    return objectPaths.length;
+};
+
+const purgeArchivedEventImages = async (eventId: string | number, coverImageUrl: unknown) => {
+    const [eventImagesResult, productCategoriesResult] = await Promise.all([
+        supabase
+            .from('event_images')
+            .select('image_url')
+            .eq('event_id', eventId),
+        supabase
+            .from('product_categories')
+            .select('id, products(id, image_url)')
+            .eq('event_id', eventId),
+    ]);
+
+    if (eventImagesResult.error) throw eventImagesResult.error;
+    if (productCategoriesResult.error) throw productCategoriesResult.error;
+
+    const productCategories = productCategoriesResult.data || [];
+    const categoryIds = productCategories.map((category: any) => category.id);
+    const productRows = productCategories.flatMap((category: any) => (
+        Array.isArray(category.products) ? category.products : []
+    ));
+    const eventImageUrls = uniqueImageUrls([
+        coverImageUrl,
+        ...(eventImagesResult.data || []).map((image: any) => image.image_url),
+    ]);
+    const productImageUrls = uniqueImageUrls(productRows.map((product: any) => product.image_url));
+
+    const [otherEventImagesResult, otherEventCoversResult, matchingProductsResult] = await Promise.all([
+        eventImageUrls.length > 0
+            ? supabase
+                .from('event_images')
+                .select('image_url')
+                .in('image_url', eventImageUrls)
+                .neq('event_id', eventId)
+            : Promise.resolve({ data: [], error: null }),
+        eventImageUrls.length > 0
+            ? supabase
+                .from('events')
+                .select('cover_image_url')
+                .in('cover_image_url', eventImageUrls)
+                .neq('id', eventId)
+            : Promise.resolve({ data: [], error: null }),
+        productImageUrls.length > 0
+            ? supabase
+                .from('products')
+                .select('category_id, image_url')
+                .in('image_url', productImageUrls)
+            : Promise.resolve({ data: [], error: null }),
+    ]);
+
+    if (otherEventImagesResult.error) throw otherEventImagesResult.error;
+    if (otherEventCoversResult.error) throw otherEventCoversResult.error;
+    if (matchingProductsResult.error) throw matchingProductsResult.error;
+
+    const sharedEventImageUrls = new Set([
+        ...(otherEventImagesResult.data || []).map((image: any) => image.image_url),
+        ...(otherEventCoversResult.data || []).map((event: any) => event.cover_image_url),
+    ]);
+    const currentCategoryIds = new Set(categoryIds.map((id: any) => String(id)));
+    const sharedProductImageUrls = new Set(
+        (matchingProductsResult.data || [])
+            .filter((product: any) => !currentCategoryIds.has(String(product.category_id)))
+            .map((product: any) => product.image_url)
+    );
+
+    await Promise.all([
+        removeStoredImageUrls(
+            'event-images',
+            eventImageUrls.filter((url) => !sharedEventImageUrls.has(url)),
+        ),
+        removeStoredImageUrls(
+            'product_images',
+            productImageUrls.filter((url) => !sharedProductImageUrls.has(url)),
+        ),
+    ]);
+
+    const cleanupResults = await Promise.all([
+        supabase.from('event_images').delete().eq('event_id', eventId),
+        supabase.from('events').update({ cover_image_url: '' }).eq('id', eventId),
+        categoryIds.length > 0
+            ? supabase.from('products').update({ image_url: null }).in('category_id', categoryIds)
+            : Promise.resolve({ error: null }),
+    ]);
+
+    const cleanupError = cleanupResults.find((result) => result.error)?.error;
+    if (cleanupError) throw cleanupError;
+};
+
 const archiveEventAndNotify = async (
     eventId: string | number,
     status: unknown = 'archived',
@@ -932,7 +1041,9 @@ const archiveEventAndNotify = async (
         }
     }
 
-    return updatedEvent;
+    await purgeArchivedEventImages(eventId, event.cover_image_url);
+
+    return { ...updatedEvent, cover_image_url: '' };
 };
 
 // --- PUBLIC SELF-SERVICE CANCEL ENDPOINTS ---
@@ -1022,6 +1133,7 @@ app.get('/api/events', async (req, res) => {
         )
       `)
             .eq('is_hidden', false)
+            .eq('status', PUBLIC_EVENT_STATUS)
             .order('event_date', { ascending: true });
 
         if (error) throw error;
@@ -1063,11 +1175,12 @@ app.get('/api/events/:slug', async (req, res) => {
       `)
             .eq('slug', req.params.slug)
             .eq('is_hidden', false)
-            .single();
+            .eq('status', PUBLIC_EVENT_STATUS)
+            .maybeSingle();
 
         if (error) throw error;
 
-        if (data && isArchivedStatus(data.status)) {
+        if (!data || isArchivedStatus(data.status)) {
             return res.status(404).json({ error: 'Experience not found.' });
         }
 
@@ -2066,7 +2179,13 @@ app.patch('/api/admin/bookings/reservation-status', requireAdmin, async (req, re
 
 app.get('/api/admin/events', requireAdmin, async (req, res) => {
     try {
-        const { data, error } = await supabase
+        const scope = req.query.scope ?? 'active';
+
+        if (scope !== 'active' && scope !== 'all') {
+            return res.status(400).json({ error: 'Invalid event scope.' });
+        }
+
+        let query = supabase
             .from('events')
             .select(`
         *,
@@ -2091,6 +2210,12 @@ app.get('/api/admin/events', requireAdmin, async (req, res) => {
         )
       `)
             .order('created_at', { ascending: false });
+
+        if (scope === 'active') {
+            query = query.or('status.is.null,status.not.in.(archived,canceled,cancelled)');
+        }
+
+        const { data, error } = await query;
 
         if (error) throw error;
 
@@ -2353,8 +2478,8 @@ app.delete('/api/admin/events/:id', requireAdmin, async (req, res) => {
         res.json({
             success: true,
             message: sendCancellationEmails === false
-                ? 'Event archived without sending cancellation emails.'
-                : 'Event archived and cancellation notifications triggered.',
+                ? 'Event archived and images permanently deleted without sending cancellation emails.'
+                : 'Event archived, images permanently deleted, and cancellation notifications triggered.',
             event: data
         });
     } catch (error: any) {

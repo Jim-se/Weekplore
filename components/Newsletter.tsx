@@ -1,15 +1,17 @@
 import { prepareImageForUpload } from '../services/imageCompression';
-import React, { useState, useEffect } from 'react';
-import { Mail, Plus, ArrowLeft, Save, Eye, Users, Send } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Mail, Plus, ArrowLeft, Save, Eye, Send, Code2, Type, ImagePlus } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import RichTextEditor from './RichTextEditor';
-import RichTextContent from './RichTextContent';
 import NewsletterSubscribers from './NewsletterSubscribers';
 import { supabase } from '../lib/supabase';
 import { buildApiUrl, getErrorMessage } from '../services/api';
 
 interface Draft { id: string; subject: string; preheader: string; body: string; updatedAt: string; scheduledAt?: string; status?: string; scheduledIso?: string; sentAt?: string }
+type EditorMode = 'html' | 'visual';
 const STORAGE_KEY = 'weekplore-newsletter-drafts-v1';
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
+const newsletterPreviewDocument = (body: string, preheader: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px"><h1 style="font-family:Georgia,serif;font-style:italic">Weekplore.</h1>${body}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="#">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
 const copy = {
   en: {
     title: 'Newsletter', description: 'A little inspiration for their next adventure.', campaigns: 'Emails', subscribers: 'Subscribers',
@@ -44,7 +46,10 @@ const copy = {
 export default function Newsletter() {
   const { language } = useLanguage();
   const c = copy[language === 'gr' ? 'gr' : 'en'];
+  const [editorMode, setEditorMode] = useState<EditorMode>('html');
   const [imageUploading, setImageUploading] = useState(false);
+  const htmlTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const htmlImageInputRef = useRef<HTMLInputElement>(null);
   const uploadNewsletterImage = async (file: File) => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(language === 'gr' ? 'Επίλεξε JPG, PNG ή WebP.' : 'Choose a JPG, PNG, or WebP image.');
     setImageUploading(true);
@@ -138,11 +143,32 @@ export default function Newsletter() {
   const [deliveryMode, setDeliveryMode] = useState<'now' | 'later'>('now');
   const [notice, setNotice] = useState<'saved' | 'failed' | 'required' | ''>('');
 
+  const insertImageIntoHtml = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !draft) return;
+    const start = htmlTextareaRef.current?.selectionStart ?? draft.body.length;
+    const end = htmlTextareaRef.current?.selectionEnd ?? start;
+    try {
+      const url = await uploadNewsletterImage(file);
+      const alt = file.name.replace(/\.[^.]+$/, '');
+      const imageHtml = `<img src="${escapeHtml(url)}" alt="${escapeHtml(alt)}" width="600" />`;
+      setDraft(current => current ? { ...current, body: `${current.body.slice(0, start)}${imageHtml}${current.body.slice(end)}` } : current);
+      setNotice('');
+      requestAnimationFrame(() => {
+        htmlTextareaRef.current?.focus();
+        htmlTextareaRef.current?.setSelectionRange(start + imageHtml.length, start + imageHtml.length);
+      });
+    } catch (error) {
+      setSendNotice(error instanceof Error ? error.message : (language === 'gr' ? 'Η μεταφόρτωση εικόνας απέτυχε.' : 'Image upload failed.'));
+    }
+  };
+
 
   const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-brand-text px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-gold';
   const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-brand-border bg-white px-5 py-3 text-sm text-brand-text hover:bg-brand-bg';
   const input = 'mt-2 w-full rounded-xl border border-brand-border bg-white px-4 py-3 text-sm outline-none focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/20';
-  const open = (value: Draft) => { setDraft(value); setNotice(''); setPreview(false); setTestNotice(''); setSendNotice(''); setDeliveryMode(value.scheduledAt ? 'later' : 'now'); };
+  const open = (value: Draft) => { setDraft(value); setEditorMode('html'); setNotice(''); setPreview(false); setTestNotice(''); setSendNotice(''); setDeliveryMode(value.scheduledAt ? 'later' : 'now'); };
   const save = async () => {
     if (!draft || saving) return;
     if (!draft.subject.trim() || (!draft.body.replace(/<[^>]*>/g, '').trim() && !/<img\b/i.test(draft.body))) { setNotice('required'); return; }
@@ -199,11 +225,31 @@ export default function Newsletter() {
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_280px]">
         {(preview || (!!draft.status && draft.status !== 'draft')) ? <div aria-label={c.previewLabel} className="overflow-hidden rounded-3xl border border-brand-border bg-white">
           <div className="border-b border-brand-border px-6 py-4"><p className="font-semibold">{draft.subject || c.untitled}</p><p className="mt-1 text-xs text-brand-text/50">{draft.preheader}</p></div>
-          <div className="px-6 py-10 sm:px-10"><p className="serif-font mb-8 text-3xl italic">Weekplore.</p><RichTextContent value={draft.body} /><div className="mt-12 border-t border-brand-border pt-5 text-center text-[11px] text-brand-text/50"><p>{c.footer}</p><span className="mt-2 inline-block underline">{c.unsubscribe}</span></div></div>
+          <iframe title={c.previewLabel} sandbox="" srcDoc={newsletterPreviewDocument(draft.body, draft.preheader)} className="h-[680px] w-full border-0 bg-brand-bg" />
         </div> : <div className="space-y-6 rounded-3xl border border-brand-border bg-white p-6 sm:p-8">
           <label className="block text-sm font-medium">{c.subject}<input className={input} maxLength={200} value={draft.subject} onChange={e => { setDraft({ ...draft, subject: e.target.value }); setNotice(''); }} /></label>
           <label className="block text-sm font-medium">{c.preheader}<input className={input} maxLength={250} value={draft.preheader} onChange={e => { setDraft({ ...draft, preheader: e.target.value }); setNotice(''); }} /></label>
-          <div><p className="mb-3 text-sm font-medium">{c.body}</p><RichTextEditor onImageUpload={uploadNewsletterImage} imageLabel={language === 'gr' ? 'Εισαγωγή εικόνας' : 'Insert image'} value={draft.body} onChange={body => { setDraft({ ...draft, body }); setNotice(''); }} placeholder="" minHeight={300} /></div>
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-medium">{c.body}</p>
+              <div role="group" aria-label={language === 'gr' ? 'Τρόπος επεξεργασίας' : 'Editor mode'} className="flex rounded-xl border border-brand-border bg-brand-bg/40 p-1">
+                <button type="button" aria-pressed={editorMode === 'html'} onClick={() => setEditorMode('html')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold ${editorMode === 'html' ? 'bg-white text-brand-text shadow-sm' : 'text-brand-text/60 hover:text-brand-text'}`}><Code2 size={15} aria-hidden="true" />HTML</button>
+                <button type="button" aria-pressed={editorMode === 'visual'} onClick={() => setEditorMode('visual')} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-gold ${editorMode === 'visual' ? 'bg-white text-brand-text shadow-sm' : 'text-brand-text/60 hover:text-brand-text'}`}><Type size={15} aria-hidden="true" />{language === 'gr' ? 'Οπτικό' : 'Visual'}</button>
+              </div>
+            </div>
+            {editorMode === 'html' ? <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-brand-text/60">{language === 'gr' ? 'Επικόλλησε HTML όπως στα Email Templates. Το λογότυπο και η διαγραφή προστίθενται αυτόματα.' : 'Paste HTML as in Email Templates. The logo and unsubscribe footer are added automatically.'}</p>
+                <button type="button" disabled={imageUploading} onClick={() => htmlImageInputRef.current?.click()} className={`${secondary} min-h-11 disabled:cursor-not-allowed disabled:opacity-40`}><ImagePlus size={16} aria-hidden="true" />{imageUploading ? (language === 'gr' ? 'Μεταφόρτωση…' : 'Uploading…') : (language === 'gr' ? 'Εισαγωγή εικόνας' : 'Insert image')}</button>
+                <input ref={htmlImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={insertImageIntoHtml} />
+              </div>
+              <textarea ref={htmlTextareaRef} aria-label={language === 'gr' ? 'HTML newsletter' : 'Newsletter HTML'} spellCheck={false} value={draft.body} onChange={event => { setDraft({ ...draft, body: event.target.value }); setNotice(''); }} className="min-h-[360px] w-full resize-y rounded-xl border border-brand-border bg-white px-4 py-4 font-mono text-xs leading-6 text-brand-text outline-none transition-colors focus:border-brand-gold focus:ring-2 focus:ring-brand-gold/20" placeholder={'<h2>This month at Weekplore</h2>\n<p>...</p>\n<img src="https://..." alt="Event" width="600" />'} />
+              <p className="mt-2 text-xs leading-relaxed text-brand-text/50">{language === 'gr' ? 'Οι εικόνες που ανεβάζεις εισάγονται στη θέση του κέρσορα και προσαρμόζονται αυτόματα στο email.' : 'Uploaded images are inserted at the cursor and automatically made responsive in the email.'}</p>
+            </div> : <div>
+              <RichTextEditor onImageUpload={uploadNewsletterImage} imageLabel={language === 'gr' ? 'Εισαγωγή εικόνας' : 'Insert image'} value={draft.body} onChange={body => { setDraft({ ...draft, body }); setNotice(''); }} placeholder="" minHeight={300} />
+              <p className="mt-2 text-xs leading-relaxed text-brand-text/50">{language === 'gr' ? 'Η οπτική επεξεργασία είναι για απλό κείμενο και εικόνες και μπορεί να απλοποιήσει σύνθετο HTML.' : 'Visual editing is for simple text and images and may simplify advanced HTML.'}</p>
+            </div>}
+          </div>
         </div>}
         <aside className="space-y-5"><div className="space-y-3 rounded-3xl border border-brand-border bg-white p-6"><h2 className="mb-4 text-base font-semibold">{language === 'gr' ? 'Δοκιμαστική αποστολή' : 'Test send'}</h2><label className="block text-xs font-medium">{language === 'gr' ? 'Email δοκιμαστικής αποστολής' : 'Test recipient'}<input type="email" className={input} value={testRecipient} onChange={e => setTestRecipient(e.target.value)} placeholder="you@example.com" maxLength={254} /></label><button onClick={sendTest} disabled={imageUploading || testSending || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testRecipient.trim()) || !draft.subject.trim() || (!draft.body.replace(/<[^>]*>/g, '').trim() && !/<img\b/i.test(draft.body))} className={`${secondary} w-full disabled:opacity-40 disabled:cursor-not-allowed`}><Mail size={16} />{testSending ? (language === 'gr' ? 'Αποστολή…' : 'Sending…') : c.test}</button><p role="status" className="text-xs leading-relaxed">{testNotice}</p></div><div className="rounded-3xl border border-brand-gold/30 bg-brand-gold/5 p-6"><h2 className="mb-5 text-base font-semibold">{language === 'gr' ? 'Κανονική αποστολή' : 'Newsletter send'}</h2><h3 className="mb-3 text-sm font-semibold">{c.audience}</h3><p className="mb-6 text-sm leading-relaxed text-brand-text/60">{c.audienceBody}</p><div className="space-y-3"><fieldset disabled={dispatching || (!!draft.status && draft.status !== 'draft')} className="space-y-3 border-t border-brand-border pt-4">
           <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="radio" name="newsletter-delivery" checked={deliveryMode === 'now'} onChange={() => { setDeliveryMode('now'); setDraft({ ...draft, scheduledAt: '' }); }} className="accent-[#4b3d2e]" />{c.send}</label>

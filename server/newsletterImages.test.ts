@@ -32,3 +32,23 @@ test('chosen image width survives email sanitizing and broadcast rendering', () 
     assert.ok(sanitizeNewsletterHtml('<img src="https://example.com/a.jpg" width="99999">').includes('width="1200"'));
     assert.ok(!sanitizeNewsletterHtml('<img src="https://example.com/a.jpg" width="bad">').includes('width="bad"'));
 });
+
+test('common email layout HTML and booking button styles survive sanitizing', () => {
+    const input = '<table width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr><td style="padding:24px;background-color:#faf7f2;text-align:center"><h2 style="font-size:28px;color:#4b3d2e">April events</h2><a href="https://weekplore.gr/events/1" style="display:inline-block;padding:12px 24px;background-color:#4b3d2e;color:#ffffff;border-radius:999px;text-decoration:none" onclick="bad()">Book now</a></td></tr></table><script>bad()</script>';
+    const html = sanitizeNewsletterHtml(input);
+    assert.ok(html.includes('<table'));
+    assert.ok(html.includes('width="100%"'));
+    assert.ok(html.includes('border-collapse:collapse'));
+    assert.ok(html.includes('padding:24px'));
+    assert.ok(html.includes('display:inline-block'));
+    assert.ok(html.includes('https://weekplore.gr/events/1'));
+    assert.ok(!html.includes('onclick'));
+    assert.ok(!html.includes('<script>'));
+});
+
+test('unsafe links and CSS functions are removed from newsletter HTML', () => {
+    const html = sanitizeNewsletterHtml('<a href="javascript:alert(1)" style="background:url(https://bad.example/x);color:red">Bad</a>');
+    assert.ok(!html.includes('javascript:'));
+    assert.ok(!html.includes('url('));
+    assert.ok(html.includes('color:red'));
+});

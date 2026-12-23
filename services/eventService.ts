@@ -249,9 +249,9 @@ export const eventService = {
     return await response.json();
   },
 
-  async getAdminEvents() {
+  async getAdminEvents(scope: 'active' | 'all' = 'active') {
     const headers = await getAuthHeaders();
-    const response = await fetch(buildApiUrl('/api/admin/events'), { headers });
+    const response = await fetch(buildApiUrl(`/api/admin/events?scope=${scope}`), { headers });
     if (!response.ok) {
       throw new Error(await getErrorMessage(response, 'Failed to fetch admin events'));
     }

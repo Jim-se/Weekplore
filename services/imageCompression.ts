@@ -1,5 +1,5 @@
-export const MAX_INPUT_BYTES = 2 * 1024 * 1024;
-export const TARGET_OUTPUT_BYTES = 1.5 * 1024 * 1024;
+export const MAX_INPUT_BYTES = 1 * 1024 * 1024;
+export const TARGET_OUTPUT_BYTES = 700 * 1024;
 // Memory safeguard for oversized files; the user-facing trigger remains file size.
 const MAX_PROCESSING_DIMENSION = 4096;
 const WEBP_QUALITY = 0.82;
