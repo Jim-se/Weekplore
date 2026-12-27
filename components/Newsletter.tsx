@@ -6,13 +6,14 @@ import RichTextEditor from './RichTextEditor';
 import NewsletterSubscribers from './NewsletterSubscribers';
 import { supabase } from '../lib/supabase';
 import { buildApiUrl, getErrorMessage } from '../services/api';
-import { newsletterLogoHeader, newsletterLogoWidth, serializeNewsletterBody, splitNewsletterBody } from '../server/newsletterHeader';
+import { defaultNewsletterLogo, newsletterLogoSrc, newsletterLogoWidth, normalizeNewsletterLogoUrl, renderNewsletterBody, serializeNewsletterBody, splitNewsletterBody } from '../server/newsletterBranding';
+import type { NewsletterLogo } from '../server/newsletterBranding';
 
-interface Draft { id: string; subject: string; preheader: string; body: string; updatedAt: string; logoWidth?: number; scheduledAt?: string; status?: string; scheduledIso?: string; sentAt?: string }
+interface Draft { id: string; subject: string; preheader: string; body: string; updatedAt: string; logo?: NewsletterLogo; scheduledAt?: string; status?: string; scheduledIso?: string; sentAt?: string }
 type EditorMode = 'html' | 'visual';
 const STORAGE_KEY = 'weekplore-newsletter-drafts-v1';
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
-const newsletterPreviewDocument = ({ body, preheader, logoWidth }: Draft) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px">${newsletterLogoHeader(logoWidth, '')}${body}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="#">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
+const newsletterPreviewDocument = ({ body, preheader, logo }: Draft) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px">${renderNewsletterBody(body, logo, '')}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="#">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
 const copy = {
   en: {
     title: 'Newsletter', description: 'A little inspiration for their next adventure.', campaigns: 'Emails', subscribers: 'Subscribers',
@@ -27,7 +28,10 @@ const copy = {
     email: 'Email', source: 'Signup source', date: 'Subscribed on', status: 'Status', unknown: 'Not connected',
     footer: 'You received this email because you subscribed to Weekplore.', unsubscribe: 'Unsubscribe', required: 'Add a subject and a message before saving.',
     previewLabel: 'Email preview', updated: 'Updated',
-    logoWidth: 'Logo width',
+    logo: 'Logo', logoWidth: 'Logo width', logoPosition: 'Position', top: 'Top', bottom: 'Bottom',
+    uploadLogo: 'Upload logo', replaceLogo: 'Replace logo', defaultLogo: 'Use default logo',
+    uploadingLogo: 'Uploading logo…', logoUploadError: 'Could not upload the logo. Try again.',
+    imageUploadBusy: 'Wait for the current image upload to finish.',
   },
   gr: {
     title: 'Newsletter', description: 'Λίγη έμπνευση για την επόμενη εξόρμησή τους.', campaigns: 'Email', subscribers: 'Συνδρομητές',
@@ -42,7 +46,10 @@ const copy = {
     email: 'Email', source: 'Πηγή εγγραφής', date: 'Ημερομηνία εγγραφής', status: 'Κατάσταση', unknown: 'Δεν έχει συνδεθεί',
     footer: 'Λαμβάνεις αυτό το email επειδή γράφτηκες στο newsletter της Weekplore.', unsubscribe: 'Διαγραφή', required: 'Πρόσθεσε θέμα και μήνυμα πριν την αποθήκευση.',
     previewLabel: 'Προεπισκόπηση email', updated: 'Ενημερώθηκε',
-    logoWidth: 'Πλάτος λογοτύπου',
+    logo: 'Λογότυπο', logoWidth: 'Πλάτος λογοτύπου', logoPosition: 'Θέση', top: 'Πάνω', bottom: 'Κάτω',
+    uploadLogo: 'Μεταφόρτωση λογοτύπου', replaceLogo: 'Αλλαγή λογοτύπου', defaultLogo: 'Χρήση προεπιλεγμένου λογοτύπου',
+    uploadingLogo: 'Μεταφόρτωση λογοτύπου…', logoUploadError: 'Η μεταφόρτωση του λογοτύπου απέτυχε. Δοκίμασε ξανά.',
+    imageUploadBusy: 'Περίμενε να ολοκληρωθεί η μεταφόρτωση της εικόνας.',
   },
 };
 
@@ -50,23 +57,32 @@ export default function Newsletter() {
   const { language } = useLanguage();
   const c = copy[language === 'gr' ? 'gr' : 'en'];
   const [editorMode, setEditorMode] = useState<EditorMode>('html');
-  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadTarget, setImageUploadTarget] = useState<'body' | 'logo' | null>(null);
+  const imageUploading = imageUploadTarget !== null;
+  const uploadInFlight = useRef(false);
+  const logoImageInputRef = useRef<HTMLInputElement>(null);
+  const [logoUploadError, setLogoUploadError] = useState<{ draftId: string; message: string } | null>(null);
   const htmlTextareaRef = useRef<HTMLTextAreaElement>(null);
   const htmlImageInputRef = useRef<HTMLInputElement>(null);
-  const uploadNewsletterImage = async (file: File) => {
+  const uploadNewsletterImage = async (file: File, target: 'body' | 'logo' = 'body') => {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(language === 'gr' ? 'Επίλεξε JPG, PNG ή WebP.' : 'Choose a JPG, PNG, or WebP image.');
-    setImageUploading(true);
+    if (uploadInFlight.current) throw new Error(c.imageUploadBusy);
+    uploadInFlight.current = true;
+    setImageUploadTarget(target);
     try {
-    const prepared = await prepareImageForUpload(file);
-    if (prepared.file.size > 5 * 1024 * 1024) throw new Error(language === 'gr' ? 'Η εικόνα πρέπει να είναι κάτω από 5 MB.' : 'Image must be under 5 MB after resizing.');
-    const headers = await authHeaders();
-    const response = await fetch(buildApiUrl('/api/admin/newsletter/images'), { method: 'POST', headers: { Authorization: headers.Authorization, 'Content-Type': prepared.file.type }, body: prepared.file });
-    if (!response.ok) {
-      if (response.status === 404) throw new Error(language === 'gr' ? 'Η μεταφόρτωση δεν είναι διαθέσιμη σε αυτή την έκδοση του server. Κάνε επανεκκίνηση του τοπικού backend ή ενημέρωσε το deployment.' : 'Image uploads are unavailable on this server version. Restart the local backend or update the deployment.');
-      throw new Error(await getErrorMessage(response, language === 'gr' ? 'Η μεταφόρτωση εικόνας απέτυχε.' : 'Image upload failed.'));
+      const prepared = await prepareImageForUpload(file);
+      if (prepared.file.size > 5 * 1024 * 1024) throw new Error(language === 'gr' ? 'Η εικόνα πρέπει να είναι κάτω από 5 MB.' : 'Image must be under 5 MB after resizing.');
+      const headers = await authHeaders();
+      const response = await fetch(buildApiUrl('/api/admin/newsletter/images'), { method: 'POST', headers: { Authorization: headers.Authorization, 'Content-Type': prepared.file.type }, body: prepared.file });
+      if (!response.ok) {
+        if (response.status === 404) throw new Error(language === 'gr' ? 'Η μεταφόρτωση δεν είναι διαθέσιμη σε αυτή την έκδοση του server. Κάνε επανεκκίνηση του τοπικού backend ή ενημέρωσε το deployment.' : 'Image uploads are unavailable on this server version. Restart the local backend or update the deployment.');
+        throw new Error(await getErrorMessage(response, language === 'gr' ? 'Η μεταφόρτωση εικόνας απέτυχε.' : 'Image upload failed.'));
+      }
+      return (await response.json()).url as string;
+    } finally {
+      uploadInFlight.current = false;
+      setImageUploadTarget(null);
     }
-    return (await response.json()).url as string;
-    } finally { setImageUploading(false); }
   };
   const [tab, setTab] = useState<'campaigns' | 'subscribers'>('campaigns');
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -113,7 +129,7 @@ export default function Newsletter() {
     try {
       const response = await fetch(buildApiUrl('/api/admin/newsletter/send-test'), {
         method: 'POST', headers: await authHeaders(),
-        body: JSON.stringify({ recipient: testRecipient, subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logoWidth) }),
+        body: JSON.stringify({ recipient: testRecipient, subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logo) }),
       });
       if (!response.ok) throw new Error(await getErrorMessage(response, language === 'gr' ? 'Η αποστολή απέτυχε.' : 'Test sending failed.'));
       setTestNotice(language === 'gr' ? 'Η υπηρεσία email δέχτηκε τη δοκιμαστική αποστολή. Έλεγξε τα εισερχόμενα και τα ανεπιθύμητα.' : 'The email service accepted the test email. Check your inbox and spam folder.');
@@ -151,10 +167,32 @@ export default function Newsletter() {
     return () => controller.abort();
   }, [reload]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const logoWidth = draft?.logoWidth ?? newsletterLogoWidth.default;
+  const logo = draft?.logo ?? defaultNewsletterLogo;
   const [preview, setPreview] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState<'now' | 'later'>('now');
   const [notice, setNotice] = useState<'saved' | 'failed' | 'required' | ''>('');
+
+  const updateLogo = (draftId: string, changes: Partial<NewsletterLogo>) => {
+    setDraft(current => current?.id === draftId
+      ? { ...current, logo: { ...(current.logo ?? defaultNewsletterLogo), ...changes } }
+      : current);
+    setNotice('');
+  };
+
+  const uploadLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file || !draft) return;
+    const draftId = draft.id;
+    setLogoUploadError(null);
+    try {
+      const url = normalizeNewsletterLogoUrl(await uploadNewsletterImage(file, 'logo'));
+      if (!url) throw new Error(c.logoUploadError);
+      updateLogo(draftId, { url });
+    } catch (error) {
+      setLogoUploadError({ draftId, message: error instanceof Error ? error.message : c.logoUploadError });
+    }
+  };
 
   const insertImageIntoHtml = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -189,7 +227,7 @@ export default function Newsletter() {
     try {
       const response = await fetch(buildApiUrl(`/api/admin/newsletter/drafts/${draft.id}`), {
         method: 'PUT', headers: await authHeaders(),
-        body: JSON.stringify({ subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logoWidth) }),
+        body: JSON.stringify({ subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logo) }),
       });
       if (!response.ok) throw new Error('Save failed');
       const updated = fromRow(await response.json());
@@ -242,22 +280,46 @@ export default function Newsletter() {
         </div> : <div className="space-y-6 rounded-3xl border border-brand-border bg-white p-6 sm:p-8">
           <label className="block text-sm font-medium">{c.subject}<input className={input} maxLength={200} value={draft.subject} onChange={e => { setDraft({ ...draft, subject: e.target.value }); setNotice(''); }} /></label>
           <label className="block text-sm font-medium">{c.preheader}<input className={input} maxLength={250} value={draft.preheader} onChange={e => { setDraft({ ...draft, preheader: e.target.value }); setNotice(''); }} /></label>
-          <div className="max-w-sm">
-            <div className="flex items-center justify-between gap-3 text-sm font-medium">
-              <label htmlFor="newsletter-logo-width">{c.logoWidth}</label>
-              <span aria-hidden="true" className="tabular-nums">{logoWidth} px</span>
+          <fieldset disabled={saving || dispatching} className="min-w-0 space-y-3 rounded-xl border border-brand-border px-4 pb-4 disabled:opacity-60">
+            <legend className="px-1 text-sm font-semibold">{c.logo}</legend>
+            <div className="flex flex-wrap items-center gap-2">
+              <img src={newsletterLogoSrc(logo, '')} alt="Weekplore" className="h-11 w-24 rounded-md bg-brand-bg object-contain p-1" />
+              <button type="button" className={`${secondary} disabled:opacity-50`} disabled={imageUploading} onClick={() => logoImageInputRef.current?.click()}>
+                <ImagePlus size={16} aria-hidden="true" />
+                {imageUploadTarget === 'logo' ? c.uploadingLogo : logo.url ? c.replaceLogo : c.uploadLogo}
+              </button>
+              {logo.url && <button type="button" className={`${secondary} disabled:opacity-50`} disabled={imageUploading} onClick={() => {
+                setLogoUploadError(null);
+                updateLogo(draft.id, { url: undefined });
+              }}>{c.defaultLogo}</button>}
+              <input ref={logoImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadLogo} />
             </div>
-            <input id="newsletter-logo-width" type="range"
-              min={newsletterLogoWidth.min} max={newsletterLogoWidth.max} step={1} value={logoWidth}
-              aria-valuetext={`${logoWidth} px`} disabled={saving || dispatching}
-              className="h-11 w-full accent-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-50"
-              onChange={event => {
-                const width = event.currentTarget.valueAsNumber;
-                setDraft(current => current ? { ...current, logoWidth: width } : current);
-                setNotice('');
-              }}
-            />
-          </div>
+            {logoUploadError?.draftId === draft.id && <p role="alert" className="text-sm text-red-700">{logoUploadError.message}</p>}
+            <fieldset>
+              <legend className="text-sm font-medium">{c.logoPosition}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(['top', 'bottom'] as const).map(position => (
+                  <label key={position} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-brand-border px-3 text-sm">
+                    <input type="radio" name="newsletter-logo-position" value={position} checked={logo.position === position}
+                      className="accent-brand-text" onChange={() => updateLogo(draft.id, { position })} />
+                    {c[position]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="max-w-sm">
+              <div className="flex items-center justify-between gap-3 text-sm font-medium">
+                <label htmlFor="newsletter-logo-width">{c.logoWidth}</label>
+                <span aria-hidden="true" className="tabular-nums">{logo.width} px</span>
+              </div>
+              <input id="newsletter-logo-width" type="range"
+                min={newsletterLogoWidth.min} max={newsletterLogoWidth.max} step={1} value={logo.width}
+                aria-valuetext={`${logo.width} px`}
+                className="h-11 w-full accent-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
+                onChange={event => updateLogo(draft.id, { width: event.currentTarget.valueAsNumber })}
+              />
+            </div>
+          </fieldset>
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium">{c.body}</p>

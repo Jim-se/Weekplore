@@ -1,6 +1,6 @@
 import { sanitizeNewsletterHtml, imageExtension } from './newsletterImages.js';
 import { athensSchedule, dispatchBroadcast, cancelScheduledBroadcast, processDueNewsletterStatuses } from './newsletterBroadcast.js';
-import { newsletterLogoHeader, serializeNewsletterBody, splitNewsletterBody } from './newsletterHeader.js';
+import { renderNewsletterBody, serializeNewsletterBody, splitNewsletterBody } from './newsletterBranding.js';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -1454,13 +1454,13 @@ app.post('/api/admin/newsletter/send-test', requireAdmin, bookingRateLimit, asyn
     }
     const body = sanitizeNewsletterHtml(draftContent.body);
     if (!body.replace(/<[^>]*>/g, '').trim() && !/<img\b[^>]*src="https:/i.test(body)) { res.status(400).json({ error: 'Message is empty.' }); return; }
-    const logoHeader = newsletterLogoHeader(draftContent.logoWidth);
+    const content = renderNewsletterBody(body, draftContent.logo);
     if (newsletterProvider() === 'resend') {
         try {
             const response = await resendRequest('/emails', 'POST', {
                 from: process.env.RESEND_NEWSLETTER_FROM || 'Weekplore <hello@weekplore.gr>',
                 reply_to: 'info@weekplore.gr', to: [recipient], subject: `[TEST] ${subject.trim()}`,
-                html: `<html><body style="font-family:Arial,sans-serif;color:#4b3d2e"><div style="max-width:600px;margin:auto;padding:32px">${logoHeader}${body}<p style="font-size:11px;margin-top:32px">Test preview only. This does not subscribe the recipient.</p></div></body></html>`,
+                html: `<html><body style="font-family:Arial,sans-serif;color:#4b3d2e"><div style="max-width:600px;margin:auto;padding:32px">${content}<p style="font-size:11px;margin-top:32px">Test preview only. This does not subscribe the recipient.</p></div></body></html>`,
             });
             if (!response.ok) throw new Error('Resend rejected the test email. Check sender verification and API permissions.');
             res.json({ status: 'accepted' });
@@ -1471,7 +1471,7 @@ app.post('/api/admin/newsletter/send-test', requireAdmin, bookingRateLimit, asyn
     try {
         const headers = { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' };
         const escapeText = (text: string) => text.replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[char]!));
-        const htmlContent = `<!doctype html><html><body style="margin:0;background:#faf7f2;font-family:Arial,sans-serif;color:#4b3d2e"><div style="display:none;max-height:0;overflow:hidden">${escapeText(preview_text)}</div><div style="max-width:600px;margin:0 auto;padding:40px 24px;background:white">${logoHeader}${body}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">This is a test newsletter. <a href="{{ unsubscribe }}">Unsubscribe</a></div></div></body></html>`;
+        const htmlContent = `<!doctype html><html><body style="margin:0;background:#faf7f2;font-family:Arial,sans-serif;color:#4b3d2e"><div style="display:none;max-height:0;overflow:hidden">${escapeText(preview_text)}</div><div style="max-width:600px;margin:0 auto;padding:40px 24px;background:white">${content}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">This is a test newsletter. <a href="{{ unsubscribe }}">Unsubscribe</a></div></div></body></html>`;
         // No audience list or schedule is attached: this campaign is test-only.
         const create = await fetch('https://api.brevo.com/v3/emailCampaigns', {
             method: 'POST', headers, signal: AbortSignal.timeout(15000),
@@ -1541,7 +1541,7 @@ app.put('/api/admin/newsletter/drafts/:id', requireAdmin, async (req, res) => {
         const values = {
             subject: subject.trim(),
             preview_text,
-            body_html: serializeNewsletterBody(body, draftContent.logoWidth),
+            body_html: serializeNewsletterBody(body, draftContent.logo),
             updated_at: new Date().toISOString(),
         };
         const { data: existing, error: lookupError } = await supabase.from('newsletter_emails').select('status').eq('id', req.params.id).maybeSingle();

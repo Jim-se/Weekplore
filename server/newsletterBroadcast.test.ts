@@ -4,7 +4,14 @@ import { cancelScheduledBroadcast } from './newsletterBroadcast.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { athensSchedule, broadcastHtml, dispatchBroadcast } from './newsletterBroadcast.js';
-import { serializeNewsletterBody, splitNewsletterBody } from './newsletterHeader.js';
+import { defaultNewsletterLogo, renderNewsletterBody, serializeNewsletterBody, splitNewsletterBody } from './newsletterBranding.js';
+import type { NewsletterLogo } from './newsletterBranding.js';
+
+const customLogo: NewsletterLogo = {
+    width: 180,
+    position: 'bottom',
+    url: 'https://storage.example.com/newsletter-images/logo.png?size=large&version=2',
+};
 
 test('Athens scheduling converts winter/summer and rejects DST gaps and overlaps', () => {
     const original = Date.now;
@@ -20,15 +27,27 @@ test('Athens scheduling converts winter/summer and rejects DST gaps and overlaps
     const html = broadcastHtml('<script>alert(1)</script><p>Hello</p>', '');
     assert.ok(!html.includes('<script>'));
     assert.ok(html.includes('{{{RESEND_UNSUBSCRIBE_URL}}}'));
-    assert.match(html, /alt="Weekplore" width="280"/);
+    assert.match(html, /alt="Weekplore" width="280"[^>]*>.*<p>Hello<\/p>/s);
 });
 
-test('newsletter drafts preserve valid logo widths and fall back for invalid values', () => {
+test('newsletter drafts round-trip the uploaded logo and read older width-only drafts', () => {
     const body = '<p>Message</p>';
-    assert.deepEqual(splitNewsletterBody(serializeNewsletterBody(body, 180)), { body, logoWidth: 180 });
-    assert.deepEqual(splitNewsletterBody(body), { body, logoWidth: 280 });
-    assert.deepEqual(splitNewsletterBody('<!--weekplore-logo-width:999-->' + body), { body, logoWidth: 280 });
-    assert.equal(serializeNewsletterBody(body, 0), body);
+    assert.deepEqual(splitNewsletterBody(serializeNewsletterBody(body, customLogo)), { body, logo: customLogo });
+    assert.deepEqual(splitNewsletterBody(body), { body, logo: defaultNewsletterLogo });
+    assert.deepEqual(splitNewsletterBody('<!--weekplore-logo-width:180-->' + body), {
+        body,
+        logo: { ...defaultNewsletterLogo, width: 180 },
+    });
+    assert.deepEqual(splitNewsletterBody('<!--weekplore-logo-width:999-->' + body), { body, logo: defaultNewsletterLogo });
+    assert.equal(serializeNewsletterBody(body, { ...defaultNewsletterLogo, width: 0 }), body);
+});
+
+test('branding keeps the default logo available at the bottom and ignores unsafe URLs', () => {
+    const body = '<p>Message</p>';
+    const unsafe = '<!--weekplore-logo:180:bottom:javascript%3Aalert(1)-->' + body;
+    const draft = splitNewsletterBody(unsafe);
+    assert.deepEqual(draft.logo, { width: 180, position: 'bottom' });
+    assert.match(renderNewsletterBody(draft.body, draft.logo, ''), /<p>Message<\/p>.*src="\/images\/newsletter-logo-cropped\.png"/s);
 });
 
 test('persists broadcast ID before sending and blocks repeated submissions', async () => {
@@ -42,7 +61,7 @@ test('persists broadcast ID before sending and blocks repeated submissions', asy
             maybeSingle: async () => {
                 if (state !== 'draft') return { data: null };
                 state = values.status;
-                return { data: { id: 'email', subject: 'Hello', body_html: serializeNewsletterBody('<p>Message</p>', 180) } };
+                return { data: { id: 'email', subject: 'Hello', body_html: serializeNewsletterBody('<p>Message</p>', customLogo) } };
             },
             single: async () => { state = values.status; return { data: { status: state } }; },
             then: (resolve: any) => { if (values.resend_broadcast_id) broadcastId = values.resend_broadcast_id; resolve({ error: null }); },
@@ -59,8 +78,8 @@ test('persists broadcast ID before sending and blocks repeated submissions', asy
         await dispatchBroadcast(db, 'email', schedule);
         assert.equal(state, 'scheduled');
         assert.equal(calls[0].body.segment_id, 'segment');
-        assert.match(calls[0].body.html, /<img src="https:\/\/weekplore\.gr\/images\/newsletter-logo-cropped\.png" alt="Weekplore" width="180"[^>]*>.*<p>Message<\/p>/s);
-        assert.doesNotMatch(calls[0].body.html, /weekplore-logo-width:/);
+        assert.match(calls[0].body.html, /<p>Message<\/p>.*<img src="https:\/\/storage\.example\.com\/newsletter-images\/logo\.png\?size=large&amp;version=2" alt="Weekplore" width="180"[^>]*>.*RESEND_UNSUBSCRIBE_URL/s);
+        assert.doesNotMatch(calls[0].body.html, /<!--weekplore-logo/);
         assert.doesNotMatch(calls[0].body.html, />Weekplore\.<\/h1>/);
         assert.equal(calls[1].body.scheduled_at, schedule);
         await assert.rejects(dispatchBroadcast(db, 'email', null));
