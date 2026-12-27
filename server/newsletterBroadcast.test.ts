@@ -4,6 +4,7 @@ import { cancelScheduledBroadcast } from './newsletterBroadcast.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { athensSchedule, broadcastHtml, dispatchBroadcast } from './newsletterBroadcast.js';
+import { serializeNewsletterBody, splitNewsletterBody } from './newsletterHeader.js';
 
 test('Athens scheduling converts winter/summer and rejects DST gaps and overlaps', () => {
     const original = Date.now;
@@ -19,6 +20,15 @@ test('Athens scheduling converts winter/summer and rejects DST gaps and overlaps
     const html = broadcastHtml('<script>alert(1)</script><p>Hello</p>', '');
     assert.ok(!html.includes('<script>'));
     assert.ok(html.includes('{{{RESEND_UNSUBSCRIBE_URL}}}'));
+    assert.match(html, /alt="Weekplore" width="280"/);
+});
+
+test('newsletter drafts preserve valid logo widths and fall back for invalid values', () => {
+    const body = '<p>Message</p>';
+    assert.deepEqual(splitNewsletterBody(serializeNewsletterBody(body, 180)), { body, logoWidth: 180 });
+    assert.deepEqual(splitNewsletterBody(body), { body, logoWidth: 280 });
+    assert.deepEqual(splitNewsletterBody('<!--weekplore-logo-width:999-->' + body), { body, logoWidth: 280 });
+    assert.equal(serializeNewsletterBody(body, 0), body);
 });
 
 test('persists broadcast ID before sending and blocks repeated submissions', async () => {
@@ -32,7 +42,7 @@ test('persists broadcast ID before sending and blocks repeated submissions', asy
             maybeSingle: async () => {
                 if (state !== 'draft') return { data: null };
                 state = values.status;
-                return { data: { id: 'email', subject: 'Hello', body_html: '<p>Message</p>' } };
+                return { data: { id: 'email', subject: 'Hello', body_html: serializeNewsletterBody('<p>Message</p>', 180) } };
             },
             single: async () => { state = values.status; return { data: { status: state } }; },
             then: (resolve: any) => { if (values.resend_broadcast_id) broadcastId = values.resend_broadcast_id; resolve({ error: null }); },
@@ -49,6 +59,9 @@ test('persists broadcast ID before sending and blocks repeated submissions', asy
         await dispatchBroadcast(db, 'email', schedule);
         assert.equal(state, 'scheduled');
         assert.equal(calls[0].body.segment_id, 'segment');
+        assert.match(calls[0].body.html, /<img src="https:\/\/weekplore\.gr\/images\/newsletter-logo-cropped\.png" alt="Weekplore" width="180"[^>]*>.*<p>Message<\/p>/s);
+        assert.doesNotMatch(calls[0].body.html, /weekplore-logo-width:/);
+        assert.doesNotMatch(calls[0].body.html, />Weekplore\.<\/h1>/);
         assert.equal(calls[1].body.scheduled_at, schedule);
         await assert.rejects(dispatchBroadcast(db, 'email', null));
         assert.equal(calls.length, 2);

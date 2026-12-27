@@ -2,6 +2,7 @@ import { sanitizeNewsletterHtml } from './newsletterImages.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import sanitizeHtml from 'sanitize-html';
 import { resendRequest, newsletterProvider } from './newsletter.js';
+import { newsletterLogoHeader, splitNewsletterBody } from './newsletterHeader.js';
 
 export function athensSchedule(value: unknown): string | null {
     if (value == null || value === '') return null;
@@ -18,8 +19,9 @@ export function athensSchedule(value: unknown): string | null {
     return new Date(matches[0]).toISOString();
 }
 const escape = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-export function broadcastHtml(body: string, preview: string) {
-    return `<!doctype html><html><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escape(preview)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px"><h1 style="font-family:Georgia,serif;font-style:italic">Weekplore.</h1>${sanitizeNewsletterHtml(body)}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="{{{RESEND_UNSUBSCRIBE_URL}}}">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
+export function broadcastHtml(html: string, preview: string) {
+    const { body, logoWidth } = splitNewsletterBody(html);
+    return `<!doctype html><html><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escape(preview)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px">${newsletterLogoHeader(logoWidth)}${sanitizeNewsletterHtml(body)}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="{{{RESEND_UNSUBSCRIBE_URL}}}">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
 }
 export async function dispatchBroadcast(db: SupabaseClient, id: string, schedule: string | null) {
     const segment = process.env.RESEND_NEWSLETTER_SEGMENT_ID;

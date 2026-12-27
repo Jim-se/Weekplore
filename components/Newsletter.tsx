@@ -6,12 +6,13 @@ import RichTextEditor from './RichTextEditor';
 import NewsletterSubscribers from './NewsletterSubscribers';
 import { supabase } from '../lib/supabase';
 import { buildApiUrl, getErrorMessage } from '../services/api';
+import { newsletterLogoHeader, newsletterLogoWidth, serializeNewsletterBody, splitNewsletterBody } from '../server/newsletterHeader';
 
-interface Draft { id: string; subject: string; preheader: string; body: string; updatedAt: string; scheduledAt?: string; status?: string; scheduledIso?: string; sentAt?: string }
+interface Draft { id: string; subject: string; preheader: string; body: string; updatedAt: string; logoWidth?: number; scheduledAt?: string; status?: string; scheduledIso?: string; sentAt?: string }
 type EditorMode = 'html' | 'visual';
 const STORAGE_KEY = 'weekplore-newsletter-drafts-v1';
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
-const newsletterPreviewDocument = (body: string, preheader: string) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px"><h1 style="font-family:Georgia,serif;font-style:italic">Weekplore.</h1>${body}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="#">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
+const newsletterPreviewDocument = ({ body, preheader, logoWidth }: Draft) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#faf7f2;color:#4b3d2e;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preheader)}</div><div style="max-width:600px;background:white;margin:auto;padding:32px">${newsletterLogoHeader(logoWidth, '')}${body}<div style="margin-top:40px;border-top:1px solid #eee;padding-top:20px;font-size:11px;text-align:center">Weekplore · <a href="#">Unsubscribe / Διαγραφή</a></div></div></body></html>`;
 const copy = {
   en: {
     title: 'Newsletter', description: 'A little inspiration for their next adventure.', campaigns: 'Emails', subscribers: 'Subscribers',
@@ -26,6 +27,7 @@ const copy = {
     email: 'Email', source: 'Signup source', date: 'Subscribed on', status: 'Status', unknown: 'Not connected',
     footer: 'You received this email because you subscribed to Weekplore.', unsubscribe: 'Unsubscribe', required: 'Add a subject and a message before saving.',
     previewLabel: 'Email preview', updated: 'Updated',
+    logoWidth: 'Logo width',
   },
   gr: {
     title: 'Newsletter', description: 'Λίγη έμπνευση για την επόμενη εξόρμησή τους.', campaigns: 'Email', subscribers: 'Συνδρομητές',
@@ -40,6 +42,7 @@ const copy = {
     email: 'Email', source: 'Πηγή εγγραφής', date: 'Ημερομηνία εγγραφής', status: 'Κατάσταση', unknown: 'Δεν έχει συνδεθεί',
     footer: 'Λαμβάνεις αυτό το email επειδή γράφτηκες στο newsletter της Weekplore.', unsubscribe: 'Διαγραφή', required: 'Πρόσθεσε θέμα και μήνυμα πριν την αποθήκευση.',
     previewLabel: 'Προεπισκόπηση email', updated: 'Ενημερώθηκε',
+    logoWidth: 'Πλάτος λογοτύπου',
   },
 };
 
@@ -110,14 +113,23 @@ export default function Newsletter() {
     try {
       const response = await fetch(buildApiUrl('/api/admin/newsletter/send-test'), {
         method: 'POST', headers: await authHeaders(),
-        body: JSON.stringify({ recipient: testRecipient, subject: draft.subject, preview_text: draft.preheader, body_html: draft.body }),
+        body: JSON.stringify({ recipient: testRecipient, subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logoWidth) }),
       });
       if (!response.ok) throw new Error(await getErrorMessage(response, language === 'gr' ? 'Η αποστολή απέτυχε.' : 'Test sending failed.'));
       setTestNotice(language === 'gr' ? 'Η υπηρεσία email δέχτηκε τη δοκιμαστική αποστολή. Έλεγξε τα εισερχόμενα και τα ανεπιθύμητα.' : 'The email service accepted the test email. Check your inbox and spam folder.');
     } catch (error) { setTestNotice(error instanceof Error ? error.message : 'Test sending failed.'); }
     finally { setTestSending(false); }
   };
-  const fromRow = (row: any): Draft => ({ id: row.id, subject: row.subject || '', preheader: row.preview_text || '', body: row.body_html || '', updatedAt: row.updated_at, status: row.status || 'draft', scheduledIso: row.scheudled_at || undefined, sentAt: row.sent_at || undefined });
+  const fromRow = (row: any): Draft => ({
+    id: row.id,
+    subject: row.subject || '',
+    preheader: row.preview_text || '',
+    ...splitNewsletterBody(row.body_html || ''),
+    updatedAt: row.updated_at,
+    status: row.status || 'draft',
+    scheduledIso: row.scheudled_at || undefined,
+    sentAt: row.sent_at || undefined,
+  });
   const authHeaders = async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Admin login required');
@@ -139,6 +151,7 @@ export default function Newsletter() {
     return () => controller.abort();
   }, [reload]);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const logoWidth = draft?.logoWidth ?? newsletterLogoWidth.default;
   const [preview, setPreview] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState<'now' | 'later'>('now');
   const [notice, setNotice] = useState<'saved' | 'failed' | 'required' | ''>('');
@@ -176,7 +189,7 @@ export default function Newsletter() {
     try {
       const response = await fetch(buildApiUrl(`/api/admin/newsletter/drafts/${draft.id}`), {
         method: 'PUT', headers: await authHeaders(),
-        body: JSON.stringify({ subject: draft.subject, preview_text: draft.preheader, body_html: draft.body }),
+        body: JSON.stringify({ subject: draft.subject, preview_text: draft.preheader, body_html: serializeNewsletterBody(draft.body, draft.logoWidth) }),
       });
       if (!response.ok) throw new Error('Save failed');
       const updated = fromRow(await response.json());
@@ -225,10 +238,26 @@ export default function Newsletter() {
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_280px]">
         {(preview || (!!draft.status && draft.status !== 'draft')) ? <div aria-label={c.previewLabel} className="overflow-hidden rounded-3xl border border-brand-border bg-white">
           <div className="border-b border-brand-border px-6 py-4"><p className="font-semibold">{draft.subject || c.untitled}</p><p className="mt-1 text-xs text-brand-text/50">{draft.preheader}</p></div>
-          <iframe title={c.previewLabel} sandbox="" srcDoc={newsletterPreviewDocument(draft.body, draft.preheader)} className="h-[680px] w-full border-0 bg-brand-bg" />
+          <iframe title={c.previewLabel} sandbox="" srcDoc={newsletterPreviewDocument(draft)} className="h-[680px] w-full border-0 bg-brand-bg" />
         </div> : <div className="space-y-6 rounded-3xl border border-brand-border bg-white p-6 sm:p-8">
           <label className="block text-sm font-medium">{c.subject}<input className={input} maxLength={200} value={draft.subject} onChange={e => { setDraft({ ...draft, subject: e.target.value }); setNotice(''); }} /></label>
           <label className="block text-sm font-medium">{c.preheader}<input className={input} maxLength={250} value={draft.preheader} onChange={e => { setDraft({ ...draft, preheader: e.target.value }); setNotice(''); }} /></label>
+          <div className="max-w-sm">
+            <div className="flex items-center justify-between gap-3 text-sm font-medium">
+              <label htmlFor="newsletter-logo-width">{c.logoWidth}</label>
+              <span aria-hidden="true" className="tabular-nums">{logoWidth} px</span>
+            </div>
+            <input id="newsletter-logo-width" type="range"
+              min={newsletterLogoWidth.min} max={newsletterLogoWidth.max} step={1} value={logoWidth}
+              aria-valuetext={`${logoWidth} px`} disabled={saving || dispatching}
+              className="h-11 w-full accent-brand-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold disabled:opacity-50"
+              onChange={event => {
+                const width = event.currentTarget.valueAsNumber;
+                setDraft(current => current ? { ...current, logoWidth: width } : current);
+                setNotice('');
+              }}
+            />
+          </div>
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-medium">{c.body}</p>
